@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Gmusic Ultimate OS</title>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jsmediatags/3.9.5/jsmediatags.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/color-thief/2.3.0/color-thief.umd.js"></script>
+    <style>
+        :root { --p: #007aff; --bg: #000; --surface: #121212; --text: #ffffff; --grey: #2c2c2e; }
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+        body { background: var(--bg); color: var(--text); height: 100vh; overflow: hidden; transition: background 1.5s ease; }
+        .viewport { display: flex; width: 400%; height: 100%; transition: transform 0.6s cubic-bezier(0.23, 1, 0.32, 1); }
+        .screen { width: 25%; height: 100%; padding: 30px 20px 120px 20px; overflow-y: auto; }
+        .navbar { position: fixed; bottom: 0; width: 100%; height: 90px; background: rgba(10,10,10,0.85); backdrop-filter: blur(25px); display: flex; justify-content: space-around; align-items: center; border-top: 1px solid rgba(255,255,255,0.1); z-index: 1000; padding-bottom: 15px; }
+        .nav-item { display: flex; flex-direction: column; align-items: center; gap: 5px; color: #666; cursor: pointer; font-size: 11px; background: none; border: none; }
+        .nav-item.active { color: var(--text); }
+        .filter-bar { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 20px; scrollbar-width: none; }
+        .filter-btn { background: var(--grey); color: white; border: none; padding: 10px 20px; border-radius: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: 0.3s; }
+        .filter-btn.active { background: var(--p); }
+        .album-wrapper { width: 100%; max-width: 320px; aspect-ratio: 1; border-radius: 40px; overflow: hidden; box-shadow: 0 40px 80px rgba(0,0,0,0.6); background: #1c1c1e; display: flex; align-items: center; justify-content: center; margin: 0 auto; }
+        #main-art { width: 100%; height: 100%; object-fit: cover; display: none; }
+        #placeholder-icon { font-size: 80px; opacity: 0.2; }
+        .prog-bar { width: 100%; height: 4px; background: rgba(255,255,255,0.1); border-radius: 10px; cursor: pointer; position: relative; margin: 30px 0; }
+        .prog-fill { height: 100%; width: 0%; background: var(--text); border-radius: 10px; position: relative; }
+        .prog-fill::after { content: ''; position: absolute; right: -6px; top: -6px; width: 16px; height: 16px; background: #fff; border-radius: 50%; }
+        .song-item { display: flex; align-items: center; gap: 15px; padding: 12px; border-radius: 15px; cursor: pointer; margin-bottom: 5px; }
+        .song-item.playing { background: rgba(255,255,255,0.1); border-left: 3px solid var(--p); }
+        .song-item img { width: 50px; height: 50px; border-radius: 8px; object-fit: cover; background: #222; }
+    </style>
+</head>
+<body>
+
+<div class="viewport" id="viewport">
+    <section class="screen">
+        <h1>Início</h1>
+        <div style="background: var(--surface); padding: 25px; border-radius: 20px;" onclick="document.getElementById('input-file').click()">
+            <h2 id="stats">Procurando...</h2>
+            <p style="opacity:0.5">Sincronizando com seu celular</p>
+        </div>
+    </section>
+
+    <section class="screen">
+        <h1>Biblioteca</h1>
+        <div class="filter-bar">
+            <button class="filter-btn active" onclick="applyFilter('all', this)">Tudo</button>
+            <button class="filter-btn" onclick="applyFilter('artist', this)">Artistas</button>
+            <button class="filter-btn" onclick="applyFilter('album', this)">Álbuns</button>
+        </div>
+        <div id="library-list"></div>
+    </section>
+
+    <section class="screen" style="display:flex; flex-direction:column; align-items:center; justify-content:space-between;">
+        <div class="album-wrapper">
+            <img src="" id="main-art">
+            <div id="placeholder-icon">🎵</div>
+        </div>
+        <div style="text-align:center; width:100%">
+            <h2 id="m-title">Gmusic OS</h2>
+            <p id="m-artist" style="opacity:0.5">Pronto para tocar</p>
+        </div>
+        <div style="width:100%">
+            <div class="prog-bar" id="seek-bar"><div class="prog-fill" id="fill"></div></div>
+            <div style="display:flex; justify-content:space-between; font-size:12px; opacity:0.5">
+                <span id="cur-time">0:00</span><span id="dur-time">0:00</span>
+            </div>
+        </div>
+        <div style="display:flex; justify-content:space-between; width:100%; align-items:center; padding-bottom: 20px;">
+            <button class="nav-item" onclick="toggleShuffle()" id="shuff-btn"><i data-lucide="shuffle"></i></button>
+            <button class="nav-item" onclick="changeTrack(-1)"><i data-lucide="skip-back" fill="white"></i></button>
+            <button onclick="handlePlay()" style="width:75px; height:75px; border-radius:50%; background:white; border:none; display:flex; align-items:center; justify-content:center;">
+                <i data-lucide="play" color="black" fill="black" id="play-i"></i>
+            </button>
+            <button class="nav-item" onclick="changeTrack(1)"><i data-lucide="skip-forward" fill="white"></i></button>
+            <button class="nav-item" onclick="toggleRepeat()" id="rep-btn"><i data-lucide="repeat"></i></button>
+        </div>
+    </section>
+
+    <section class="screen">
+        <h1>Engine</h1>
+        <div style="background:var(--surface); padding:20px; border-radius:20px;">
+            <p>Bass <input type="range" min="-10" max="10" value="0" style="width:100%; margin:15px 0;" oninput="updateEQ(0, this.value)"></p>
+            <p>Treble <input type="range" min="-10" max="10" value="0" style="width:100%; margin:15px 0;" oninput="updateEQ(2, this.value)"></p>
+        </div>
+    </section>
+</div>
+
+<nav class="navbar">
+    <button class="nav-item active" onclick="nav(0)"><i data-lucide="home"></i>Home</button>
+    <button class="nav-item" onclick="nav(1)"><i data-lucide="list-music"></i>Músicas</button>
+    <button class="nav-item" onclick="nav(2)"><i data-lucide="play-circle"></i>Player</button>
+    <button class="nav-item" onclick="nav(3)"><i data-lucide="settings-2"></i>Engine</button>
+</nav>
+
+<input type="file" id="input-file" multiple accept="audio/*" style="display:none">
+<audio id="core-audio" crossorigin="anonymous"></audio>
+
+<script>
+    lucide.createIcons();
+    const audio = document.getElementById('core-audio');
+    let fullList = [], displayList = [], currentIdx = 0, isShuffle = false, repeatMode = 0, aCtx, filters = [];
+
+    // Banco de Dados
+    const dbReq = indexedDB.open("Gmusic_Final_V4", 1);
+    dbReq.onupgradeneeded = e => e.target.result.createObjectStore("tracks", {keyPath: "id", autoIncrement: true});
+    dbReq.onsuccess = e => loadData();
+
+    // ESSA FUNÇÃO RECEBE OS DADOS DO KODULAR
+    window.receberMusicas = function(listaDeCaminhos) {
+        const store = dbReq.result.transaction("tracks", "readwrite").objectStore("tracks");
+        listaDeCaminhos.forEach(path => {
+            const track = {
+                title: path.split('/').pop().replace('.mp3', ''),
+                artist: "Celular",
+                album: "Downloads",
+                fileURL: path, // Link que o Kodular enviou
+                isNative: true
+            };
+            store.add(track);
+        });
+        setTimeout(loadData, 500);
+    };
+
+    function loadData() {
+        dbReq.result.transaction("tracks").objectStore("tracks").getAll().onsuccess = e => {
+            fullList = e.target.result;
+            displayList = [...fullList];
+            document.getElementById('stats').innerText = `${fullList.length} Músicas`;
+            renderLibrary();
+            if(fullList.length > 0 && !audio.src) setupTrack(0);
+        };
+    }
+
+    // Função para tocar (suporta arquivo local e link do Kodular)
+    function setupTrack(i) {
+        currentIdx = i; const s = fullList[i]; if(!s) return;
+        audio.src = s.isNative ? s.fileURL : URL.createObjectURL(s.file);
+        document.getElementById('m-title').innerText = s.title;
+        document.getElementById('m-artist').innerText = s.artist;
+        const img = document.getElementById('main-art'), icon = document.getElementById('placeholder-icon');
+        if(s.cover) { img.src = s.cover; img.style.display = 'block'; icon.style.display = 'none'; } 
+        else { img.style.display = 'none'; icon.style.display = 'block'; }
+        renderLibrary();
+    }
+
+    // --- MANTIVE TODAS AS OUTRAS FUNÇÕES IGUAIS (REPEAT, SHUFFLE, ENGINE) ---
+    function applyFilter(type, btn) {
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        if(type === 'all') displayList = [...fullList];
+        else if (type === 'artist') displayList = fullList.filter((v, i, a) => a.findIndex(t => t.artist === v.artist) === i);
+        else if (type === 'album') displayList = fullList.filter((v, i, a) => a.findIndex(t => t.album === v.album) === i);
+        renderLibrary();
+    }
+
+    function renderLibrary() {
+        document.getElementById('library-list').innerHTML = displayList.map((s, i) => `
+            <div class="song-item ${audio.src && s.title === fullList[currentIdx]?.title ? 'playing' : ''}" onclick="playFromLib(${i})">
+                <img src="${s.cover || ''}" style="background:#333">
+                <div style="flex:1"><b>${s.title}</b><br><small style="opacity:0.5">${s.artist}</small></div>
+            </div>
+        `).join('');
+    }
+
+    function playFromLib(idx) {
+        const selected = displayList[idx];
+        currentIdx = fullList.findIndex(t => t.title === selected.title);
+        setupTrack(currentIdx); handlePlay(); nav(2);
+    }
+
+    function toggleShuffle() {
+        isShuffle = !isShuffle;
+        document.getElementById('shuff-btn').style.color = isShuffle ? 'var(--p)' : '#666';
+    }
+
+    function toggleRepeat() {
+        repeatMode = (repeatMode + 1) % 3;
+        const btn = document.getElementById('rep-btn');
+        if(repeatMode === 0) { btn.style.color = '#666'; btn.innerHTML = '<i data-lucide="repeat"></i>'; }
+        else if(repeatMode === 1) { btn.style.color = 'var(--p)'; btn.innerHTML = '<i data-lucide="repeat-1"></i>'; }
+        else { btn.style.color = 'var(--p)'; btn.innerHTML = '<i data-lucide="repeat"></i>'; }
+        lucide.createIcons();
+    }
+
+    function changeTrack(d) {
+        if(repeatMode === 1 && d > 0) { audio.currentTime = 0; audio.play(); return; }
+        if(isShuffle && d > 0) { currentIdx = Math.floor(Math.random() * fullList.length); }
+        else { currentIdx = (currentIdx + d + fullList.length) % fullList.length; }
+        setupTrack(currentIdx);
+        audio.play();
+    }
+
+    function handlePlay() {
+        if(!aCtx) {
+            aCtx = new AudioContext();
+            const src = aCtx.createMediaElementSource(audio);
+            [60, 1000, 8000].forEach(f => {
+                const b = aCtx.createBiquadFilter(); b.type = f < 1000 ? "lowshelf" : "highshelf";
+                b.frequency.value = f; filters.push(b);
+            });
+            src.connect(filters[0]).connect(filters[1]).connect(filters[2]).connect(aCtx.destination);
+        }
+        audio.paused ? audio.play() : audio.pause();
+        document.getElementById('play-i').setAttribute('data-lucide', audio.paused ? 'play' : 'pause');
+        lucide.createIcons();
+    }
+
+    function nav(idx) {
+        document.getElementById('viewport').style.transform = `translateX(-${idx * 25}%)`;
+        document.querySelectorAll('.nav-item').forEach((it, i) => it.classList.toggle('active', i === idx));
+    }
+
+    audio.ontimeupdate = () => {
+        document.getElementById('fill').style.width = (audio.currentTime/audio.duration)*100 + '%';
+        document.getElementById('cur-time').innerText = fmt(audio.currentTime);
+        document.getElementById('dur-time').innerText = fmt(audio.duration);
+    };
+
+    audio.onended = () => {
+        if(repeatMode === 1) { audio.currentTime = 0; audio.play(); }
+        else if(repeatMode === 2 || currentIdx < fullList.length - 1 || isShuffle) { changeTrack(1); }
+        else { audio.pause(); document.getElementById('play-i').setAttribute('data-lucide', 'play'); lucide.createIcons(); }
+    };
+
+    function fmt(s) { return Math.floor(s/60) + ":" + ("0"+Math.floor(s%60)).slice(-2); }
+    function updateEQ(i, v) { if(filters[i]) filters[i].gain.value = v; }
+    document.getElementById('seek-bar').onclick = e => audio.currentTime = (e.offsetX / e.currentTarget.clientWidth) * audio.duration;
+</script>
+</body>
+</html>
